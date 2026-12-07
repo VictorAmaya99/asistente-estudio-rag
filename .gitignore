@@ -1,0 +1,15 @@
+# Variables de entorno: contienen la API Key de Groq, NUNCA se commitean
+.env
+
+# Secretos de Streamlit (se usan solo en local; en la nube se cargan desde el dashboard)
+.streamlit/secrets.toml
+
+# Entorno virtual de Python
+.venv/
+
+# Caché y bytecode compilado de Python
+__pycache__/
+*.pyc
+
+# PDFs de prueba e índices generados localmente
+data/

@@ -1,0 +1,20 @@
+# Interfaz web del asistente (chat + carga de PDF)
+streamlit==1.68.0
+
+# Lectura del PDF página por página
+pypdf==7.2.0
+
+# División del texto en chunks conservando metadatos (nro de página)
+langchain-text-splitters==1.2.0
+
+# Embeddings locales (modelo all-MiniLM-L6-v2), gratis y sin API
+sentence-transformers==6.3.0
+
+# Base vectorial local para la búsqueda por similitud
+faiss-cpu==1.16.1
+
+# Cliente de la API de Groq (LLM gratuito)
+groq==1.7.0
+
+# Carga de variables de entorno desde el archivo .env
+python-dotenv==1.2.4
