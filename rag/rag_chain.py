@@ -16,7 +16,7 @@ from rag.embedder import vectorizar_consulta
 
 # --- Configuración ---------------------------------------------------------
 MODELO = "openai/gpt-oss-20b"   # verificado como activo en la cuenta (Paso 6)
-K_RESULTADOS = 4                # cuántos chunks se pasan como contexto
+K_RESULTADOS = 6                # cuántos chunks se pasan como contexto
 TEMPERATURA = 0.2               # baja: respuestas más fieles al texto
 # Los modelos gpt-oss gastan tokens "pensando" antes de responder y eso cuenta
 # dentro de este límite, por eso es amplio.
@@ -113,6 +113,7 @@ def responder(pregunta, indice, cliente=None, k=K_RESULTADOS):
     cliente = cliente or obtener_cliente()
     respuesta_llm = cliente.chat.completions.create(
         model=MODELO,
+        reasoning_effort="low",
         messages=construir_mensajes(pregunta, resultados),
         temperature=TEMPERATURA,
         max_completion_tokens=MAX_TOKENS_RESPUESTA,
