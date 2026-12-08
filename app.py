@@ -1,8 +1,33 @@
 """Interfaz del asistente de estudio (PDF -> chat)."""
+import hashlib
+
 import streamlit as st
+
+from rag.chunker import dividir_en_chunks
+from rag.embedder import obtener_modelo, vectorizar_chunks
+from rag.pdf_loader import cargar_pdf
+from rag.vector_store import IndiceVectorial
 
 # Debe ser la primera llamada a Streamlit
 st.set_page_config(page_title="Asistente de estudio", page_icon="📚")
+
+
+@st.cache_resource(show_spinner=False)
+def cargar_modelo():
+    """Carga el modelo de embeddings una sola vez."""
+    return obtener_modelo()
+
+
+def preparar_indice(archivo):
+    """Procesa el PDF y devuelve el indice con sus datos."""
+    paginas = cargar_pdf(archivo)
+    if not paginas:
+        raise ValueError("El PDF no tiene texto seleccionable.")
+    chunks = dividir_en_chunks(paginas)
+    cargar_modelo()
+    indice = IndiceVectorial(chunks, vectorizar_chunks(chunks))
+    return {"indice": indice, "paginas": len(paginas), "chunks": len(chunks)}
+
 
 # Barra lateral: carga del documento
 with st.sidebar:
@@ -15,12 +40,29 @@ with st.sidebar:
 st.title("Asistente de estudio")
 
 if archivo is None:
+    st.session_state.pop("documento", None)
     st.info("Subí un PDF en la barra lateral para empezar.")
 else:
-    st.success(f"Archivo cargado: {archivo.name}")
+    # La huella del contenido detecta si cambio el archivo
+    huella = hashlib.sha256(archivo.getvalue()).hexdigest()
+    if st.session_state.get("documento", {}).get("huella") != huella:
+        st.session_state.pop("documento", None)
+        try:
+            with st.spinner("Procesando el documento..."):
+                datos = preparar_indice(archivo)
+            st.session_state["documento"] = {"huella": huella, **datos}
+        except ValueError as e:
+            st.error(str(e))
+        except Exception as e:
+            st.error(f"No se pudo procesar el PDF ({type(e).__name__}).")
 
-# El chat queda deshabilitado hasta que haya un archivo
-pregunta = st.chat_input("Preguntá sobre tu documento", disabled=archivo is None)
+documento = st.session_state.get("documento")
+if documento:
+    st.success(f"{archivo.name} listo: {documento['paginas']} páginas con texto, "
+               f"{documento['chunks']} fragmentos.")
+
+# El chat queda deshabilitado hasta que el indice este listo
+pregunta = st.chat_input("Preguntá sobre tu documento", disabled=documento is None)
 
 if pregunta:
     with st.chat_message("user"):
