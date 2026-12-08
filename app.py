@@ -28,7 +28,8 @@ def preparar_indice(archivo):
     chunks = dividir_en_chunks(paginas)
     cargar_modelo()
     indice = IndiceVectorial(chunks, vectorizar_chunks(chunks))
-    return {"indice": indice, "paginas": len(paginas), "chunks": len(chunks)}
+    return {"indice": indice, "paginas": len(paginas), "chunks": len(chunks),
+            "textos": dict(paginas)}
 
 
 def resaltar_citas(respuesta, citadas, no_recuperadas):
@@ -39,7 +40,7 @@ def resaltar_citas(respuesta, citadas, no_recuperadas):
             return f":blue-background[p. {pagina}]"
         return "" if pagina in no_recuperadas else marca.group(0)
 
-    return re.sub(r"\[p\.\s*(\d+)\]", cambiar, respuesta)
+    return re.sub(r"\[\s*p\.\s*(\d+)\s*\]", cambiar, respuesta)
 
 
 def mostrar_mensaje(mensaje):
@@ -49,6 +50,10 @@ def mostrar_mensaje(mensaje):
         if mensaje.get("paginas"):
             lista = ", ".join(str(p) for p in mensaje["paginas"])
             st.caption(f"Páginas citadas: {lista}")
+            textos = st.session_state["documento"]["textos"]
+            for pagina in mensaje["paginas"]:
+                with st.expander(f"Ver texto de la página {pagina}"):
+                    st.text(textos.get(pagina, "Sin texto disponible."))
 
 
 # Barra lateral: carga del documento

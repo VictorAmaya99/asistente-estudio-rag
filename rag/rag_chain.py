@@ -80,7 +80,7 @@ def extraer_paginas_citadas(texto):
     devuelve el conjunto de números de página citados.
     """
     paginas = set()
-    for grupo in re.findall(r"\[p\.\s*([\d,\s]+)\]", texto):
+    for grupo in re.findall(r"\[\s*p\.\s*([\d,\s]+)\]", texto):
         paginas.update(int(n) for n in re.findall(r"\d+", grupo))
     return paginas
 
