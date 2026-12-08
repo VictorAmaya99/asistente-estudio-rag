@@ -1,11 +1,13 @@
 """Interfaz del asistente de estudio (PDF -> chat)."""
 import hashlib
+import re
 
 import streamlit as st
 
 from rag.chunker import dividir_en_chunks
 from rag.embedder import obtener_modelo, vectorizar_chunks
 from rag.pdf_loader import cargar_pdf
+from rag.rag_chain import responder
 from rag.vector_store import IndiceVectorial
 
 # Debe ser la primera llamada a Streamlit
@@ -27,6 +29,26 @@ def preparar_indice(archivo):
     cargar_modelo()
     indice = IndiceVectorial(chunks, vectorizar_chunks(chunks))
     return {"indice": indice, "paginas": len(paginas), "chunks": len(chunks)}
+
+
+def resaltar_citas(respuesta, citadas, no_recuperadas):
+    """Resalta las citas validas y quita las de paginas no recuperadas."""
+    def cambiar(marca):
+        pagina = int(marca.group(1))
+        if pagina in citadas:
+            return f":blue-background[p. {pagina}]"
+        return "" if pagina in no_recuperadas else marca.group(0)
+
+    return re.sub(r"\[p\.\s*(\d+)\]", cambiar, respuesta)
+
+
+def mostrar_mensaje(mensaje):
+    """Dibuja un mensaje del historial."""
+    with st.chat_message(mensaje["rol"]):
+        st.markdown(mensaje["texto"])
+        if mensaje.get("paginas"):
+            lista = ", ".join(str(p) for p in mensaje["paginas"])
+            st.caption(f"Páginas citadas: {lista}")
 
 
 # Barra lateral: carga del documento
@@ -64,8 +86,30 @@ if documento:
 # El chat queda deshabilitado hasta que el indice este listo
 pregunta = st.chat_input("Preguntá sobre tu documento", disabled=documento is None)
 
-if pregunta:
-    with st.chat_message("user"):
-        st.write(pregunta)
-    with st.chat_message("assistant"):
-        st.write("Todavía no puedo responder: falta conectar el backend.")
+if documento:
+    # El historial vive dentro del documento: se borra al cambiarlo
+    mensajes = documento.setdefault("mensajes", [])
+    for mensaje in mensajes:
+        mostrar_mensaje(mensaje)
+
+    if pregunta:
+        usuario = {"rol": "user", "texto": pregunta}
+        mostrar_mensaje(usuario)
+        try:
+            with st.spinner("Buscando en el documento..."):
+                r = responder(pregunta, documento["indice"])
+        except ValueError as e:
+            st.error(str(e))
+        except Exception as e:
+            # Solo el tipo, para no exponer datos sensibles
+            st.error(f"No se pudo obtener la respuesta ({type(e).__name__}). "
+                     "Probá de nuevo en unos segundos.")
+        else:
+            asistente = {
+                "rol": "assistant",
+                "texto": resaltar_citas(r["respuesta"], r["paginas_citadas"],
+                                        r["paginas_no_recuperadas"]),
+                "paginas": r["paginas_citadas"],
+            }
+            mostrar_mensaje(asistente)
+            mensajes.extend([usuario, asistente])
